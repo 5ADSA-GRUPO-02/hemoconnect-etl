@@ -1,23 +1,90 @@
-### AL ###
-#Template for AL projects for Dynamics 365 Business Central
-#launch.json folder
+# =========================
+# Python & Bytecode
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# =========================
+# Ambientes Virtuais (Virtualenvs)
+# =========================
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# =========================
+# Variáveis de Ambiente & Segredos
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Dados do Pipeline ETL & Datasets Grandes
+# =========================
+# Diretórios de dados gerados em runtime
+app/data/raw/*
+!app/data/raw/.gitkeep
+app/data/processed/*
+!app/data/processed/.gitkeep
+
+# Arquivos de dados brutos pesados (evita exceder o limite de 100MB do GitHub)
+app/dados-brutos/*.csv
+app/dados-brutos/*.xlsx
+app/dados-brutos/*.xls
+app/dados-brutos/*.parquet
+app/dados-brutos/*.zip
+app/dados-brutos/*.tar.gz
+app/dados-brutos/estoque_prosangue.json
+
+# Extensões gerais de bases de dados locais e backups
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# =========================
+# Logs & Arquivos Temporários
+# =========================
+*.log
+logs/
+*.tmp
+*.temp
+
+# =========================
+# Testes & Qualidade de Código
+# =========================
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# =========================
+# IDEs & Editores
+# =========================
 .vscode/
-#Cache folder
-.alcache/
-#Symbols folder
-.alpackages/
-#Snapshots folder
-.snapshots/
-#Testing Output folder
-.output/
-#Extension App-file
-*.app
-#Rapid Application Development File
-rad.json
-#Translation Base-file
-*.g.xlf
-#License-files
-*.bclicense
-*.flf
-#Test results file
-TestResults.xml
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# =========================
+# Sistema Operacional
+# =========================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# =========================
+# Web Drivers (Selenium)
+# =========================
+*.exe
+!*.py
+chromedriver*
+geckodriver*
