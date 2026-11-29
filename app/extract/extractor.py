@@ -1,29 +1,19 @@
-import os
-import json
 import pandas as pd
-from config import DATA_RAW_DIR
+import os
 
-def extract_from_csv(file_name: str) -> pd.DataFrame:
-    """
-    Extrai dados de um arquivo CSV localizado na pasta etl/data/raw/.
-    """
-    file_path = os.path.join(DATA_RAW_DIR, file_name)
-    if not os.path.exists(file_path):
-        print(f"Arquivo {file_name} não encontrado em {DATA_RAW_DIR}.")
-        return pd.DataFrame()
-    
-    print(f"Lendo arquivo CSV: {file_path}")
-    return pd.read_csv(file_path)
+class HemoconnectExtractor:
+    def __init__(self, data_dir="./dados_brutos"):
+        self.data_dir = data_dir
 
-def extract_from_json(file_name: str) -> list:
-    """
-    Extrai dados de um arquivo JSON localizado na pasta etl/data/raw/.
-    """
-    file_path = os.path.join(DATA_RAW_DIR, file_name)
-    if not os.path.exists(file_path):
-        print(f"Arquivo {file_name} não encontrado em {DATA_RAW_DIR}.")
-        return []
+    def extrair_cnes(self, nome_arquivo="cnes_estabelecimentos.csv"):
+        caminho = os.path.join(self.data_dir, nome_arquivo)
+        print(f"[EXTRACT] Lendo arquivo CNES de: {caminho}")
+        # Lendo com o separador correto e codificação padrão de bases do SUS
+        df = pd.read_csv(caminho, sep=';', encoding='latin1', low_memory=False)
+        return df
 
-    print(f"Lendo arquivo JSON: {file_path}")
-    with open(file_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    def extrair_hemoprod(self, nome_arquivo="BD Hemoprod 2021 - SAT.xlsx"):
+        caminho = os.path.join(self.data_dir, nome_arquivo)
+        print(f"[EXTRACT] Lendo arquivo Hemoprod de: {caminho}")
+        df = pd.read_excel(caminho, sheet_name='Hemoprod2021')
+        return df

@@ -1,42 +1,29 @@
-import sys
-import os
+from config import DATA_RAW_DIR
+from extract.extractor import HemoconnectExtractor
+from transform.transformer import HemoconnectTransformer
+from load.loader import HemoconnectLoader
 
-# Adiciona o diretório etl ao PATH de importação
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from extract.extractor import extract_from_csv
-from transform.transformer import clean_doadores_data
-from load.loader import load_upsert, load_insert
-
-def run_etl_pipeline():
-    """
-    Orquestrador principal do Pipeline ETL:
-    1. Extract (Extrai do arquivo local CSV/JSON)
-    2. Transform (Limpa e trata os dados)
-    3. Load (Salva ou atualiza no PostgreSQL)
-    """
-    print("=========================================")
-    print("Iniciando Pipeline ETL HemoConnect")
-    print("=========================================")
-
-    # 1. EXTRACT: Leitura de arquivos locais brutos
-    raw_df = extract_from_csv("doadores_raw.csv")
-
-    if raw_df.empty:
-        print("Dica: Adicione um arquivo 'doadores_raw.csv' dentro da pasta 'etl/data/raw/' para rodar a carga real.")
-        print("=========================================")
-        return
-
-    # 2. TRANSFORM: Tratamento e sanitização dos dados
-    transformed_df = clean_doadores_data(raw_df)
-
-    # 3. LOAD: Salva ou Atualiza (UPSERT) na tabela do banco
-    # Se a chave primária existir, atualiza; senão, insere.
-    load_upsert(transformed_df, table_name="user_doador", primary_key="id")
-
-    print("=========================================")
-    print("Pipeline ETL finalizado com sucesso!")
-    print("=========================================")
+def executar_pipeline_completo():
+    print("=== INICIANDO PIPELINE ETL HEMOCONNECT ===")
+    
+    extractor = HemoconnectExtractor(data_dir=DATA_RAW_DIR)
+    transformer = HemoconnectTransformer()
+    loader = HemoconnectLoader()
+    
+    try:
+        # 1. Pipeline CNES (Estabelecimentos)
+        df_raw_cnes = extractor.extrair_cnes(nome_arquivo="cnes_estabelecimentos.csv")
+        df_transformed_cnes = transformer.transformar_cnes_para_hemocentros(df_raw_cnes)
+        loader.carregar_hemocentros(df_transformed_cnes)
+        
+        # 2. Pipeline Hemoprod 2021 (Estatísticas Anuais)
+        df_raw_hemoprod = extractor.extrair_hemoprod(nome_arquivo="BD Hemoprod 2021 - SAT.xlsx")
+        df_transformed_hemoprod = transformer.transformar_hemoprod(df_raw_hemoprod)
+        loader.carregar_hemoprod(df_transformed_hemoprod)
+        
+        print("=== PIPELINE COMPLETO EXECUTADO COM SUCESSO ===")
+    except Exception as e:
+        print(f"[ERRO NO PIPELINE]: {e}")
 
 if __name__ == "__main__":
-    run_etl_pipeline()
+    executar_pipeline_completo()

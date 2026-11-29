@@ -18,7 +18,7 @@ DATABASE_URL = os.getenv(
 
 # Diretórios de Entrada (Raw) e Saída (Processed) de Arquivos
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_RAW_DIR = os.path.join(BASE_DIR, "data", "raw")
+DATA_RAW_DIR = os.path.join(BASE_DIR, "dados-brutos")
 DATA_PROCESSED_DIR = os.path.join(BASE_DIR, "data", "processed")
 
 os.makedirs(DATA_RAW_DIR, exist_ok=True)

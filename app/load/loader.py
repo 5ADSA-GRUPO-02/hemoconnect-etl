@@ -1,61 +1,103 @@
-import pandas as pd
-from sqlalchemy import create_engine, text
+import psycopg2
+from psycopg2.extras import execute_values
+import sys
+import os
+import pandas as pd  # <--- IMPORT ADICIONADO AQUI
+
+# Adiciona o diretório 'app' ao path para conseguir importar o config
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import DATABASE_URL
 
-def get_engine():
-    return create_engine(DATABASE_URL)
+class HemoconnectLoader:
+    def __init__(self):
+        self.database_url = DATABASE_URL
 
-def load_insert(df: pd.DataFrame, table_name: str) -> bool:
-    """
-    Realiza a inserção de novos registros tratados na tabela do PostgreSQL.
-    """
-    if df.empty:
-        print("Nenhum dado para carregar no banco.")
-        return False
+    def conectar(self):
+        return psycopg2.connect(self.database_url)
 
-    try:
-        engine = get_engine()
-        print(f"Inserindo {len(df)} registros na tabela '{table_name}'...")
-        df.to_sql(name=table_name, con=engine, if_exists="append", index=False)
-        print(f"Carga concluída com sucesso na tabela '{table_name}'!")
-        return True
-    except Exception as e:
-        print(f"Erro ao inserir dados no PostgreSQL: {e}")
-        return False
+    def carregar_hemocentros(self, df):
+        print(f"[LOAD] Iniciando carga de {len(df)} registros na tabela 'hemocentros'...")
+        conexao = self.conectar()
+        cursor = conexao.cursor()
 
-def load_upsert(df: pd.DataFrame, table_name: str, primary_key: str = "id") -> bool:
-    """
-    Realiza o salvar ou atualizar (UPSERT) na tabela do PostgreSQL.
-    Se a chave primária existir, atualiza as colunas; se não existir, insere um novo registro.
-    """
-    if df.empty:
-        print("Nenhum dado para salvar ou atualizar no banco.")
-        return False
+        # Query de inserção com tratamento de conflito (atualiza se o cnes_codigo já existir)
+        sql = """
+            INSERT INTO hemocentros (
+                cnes_codigo, nome, cnpj, email_institucional, responsavel, 
+                registro_institucional, bairro, estado, esfera_administrativa, 
+                possui_centro_cirurgico, atendimento_hospitalar, latitude, longitude
+            ) VALUES %s
+            ON CONFLICT (cnes_codigo) DO UPDATE SET
+                nome = EXCLUDED.nome,
+                possui_centro_cirurgico = EXCLUDED.possui_centro_cirurgico,
+                atendimento_hospitalar = EXCLUDED.atendimento_hospitalar;
+        """
 
-    try:
-        engine = get_engine()
-        columns = list(df.columns)
-        update_columns = [col for col in columns if col != primary_key]
+        # Preparar tuplas para inserção em lote (batch)
+        tuplas = []
+        for row in df.itertuples(index=False):
+            tuplas.append((
+                str(row.cnes_codigo),
+                str(row.nome),
+                str(row.cnpj),
+                str(row.email_institucional),
+                str(row.responsavel),
+                str(row.registro_institucional),
+                str(row.bairro) if pd.notna(row.bairro) else None,
+                str(row.estado) if pd.notna(row.estado) else None,
+                str(row.esfera_administrativa) if pd.notna(row.esfera_administrativa) else None,
+                bool(row.possui_centro_cirurgico),
+                bool(row.atendimento_hospitalar),
+                float(row.latitude) if pd.notna(row.latitude) else None,
+                float(row.longitude) if pd.notna(row.longitude) else None
+            ))
 
-        cols_str = ", ".join(columns)
-        vals_str = ", ".join([f":{col}" for col in columns])
-        update_str = ", ".join([f"{col} = EXCLUDED.{col}" for col in update_columns])
+        try:
+            execute_values(cursor, sql, tuplas, page_size=5000)
+            conexao.commit()
+            print("[LOAD] Carga de hemocentros concluída com sucesso no PostgreSQL!")
+        except Exception as e:
+            conexao.rollback()
+            print(f"[ERROR] Erro ao carregar dados no banco: {e}")
+        finally:
+            cursor.close()
+            conexao.close()
 
-        query = text(f"""
-            INSERT INTO {table_name} ({cols_str})
-            VALUES ({vals_str})
-            ON CONFLICT ({primary_key})
-            DO UPDATE SET {update_str};
-        """)
+    def carregar_hemoprod(self, df):
+        print(f"[LOAD] Iniciando carga de {len(df)} registros na tabela 'estatisticas_hemoprod_anual'...")
+        conexao = self.conectar()
+        cursor = conexao.cursor()
 
-        records = df.to_dict(orient="records")
-        with engine.connect() as conn:
-            with conn.begin():
-                for row in records:
-                    conn.execute(query, row)
+        sql = """
+            INSERT INTO estatisticas_hemoprod_anual (
+                ano, estado, unidade_federativa, natureza, 
+                total_candidatos, total_aptos, total_inaptos, total_coletas, taxa_inaptidao
+            ) VALUES %s;
+        """
 
-        print(f"Sucesso: {len(records)} registros salvos/atualizados na tabela '{table_name}'.")
-        return True
-    except Exception as e:
-        print(f"Erro ao salvar/atualizar dados no PostgreSQL: {e}")
-        return False
+        tuplas = []
+        for row in df.itertuples(index=False):
+            tuplas.append((
+                int(row.ano),
+                str(row.estado),
+                str(row.unidade_federativa),
+                str(row.natureza),
+                int(row.total_candidatos),
+                int(row.total_aptos),
+                int(row.total_inaptos),
+                int(row.total_coletas),
+                float(row.taxa_inaptidao)
+            ))
+
+        try:
+            # Opcional: limpar dados antigos do ano para evitar duplicidade na carga total
+            cursor.execute("DELETE FROM estatisticas_hemoprod_anual WHERE ano = 2021;")
+            execute_values(cursor, sql, tuplas, page_size=5000)
+            conexao.commit()
+            print("[LOAD] Carga de Hemoprod concluída com sucesso no PostgreSQL!")
+        except Exception as e:
+            conexao.rollback()
+            print(f"[ERROR] Erro ao carregar Hemoprod no banco: {e}")
+        finally:
+            cursor.close()
+            conexao.close()

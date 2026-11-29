@@ -12,4 +12,4 @@ python -m venv venv
 pip install -r requirements.txt
 
 # 4. Rodar o pipeline ETL:
-python main.py
+python .\app\main.py
